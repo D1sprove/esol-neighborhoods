@@ -5,6 +5,7 @@ the length of the set union and a reserved zero in the final two fields.
 Ranking always uses global IDs, even when the physical record order changes.
 """
 from collections import Counter
+from compact_codec import pack8, unpack8
 import csv
 import hashlib
 import json
@@ -44,6 +45,14 @@ def audit_block(items, qid, start, stats):
     q, offset, count, _ = HEADER.unpack_from(msg)
     data = list(ENTRY.iter_unpack(msg[HEADER.size:]))
     assert (q,offset,count)==(qid,start,len(data)) and select(data)==(a,b)
+    # Factorial control: toggle entry width and union independently, same 16-byte header.
+    compact = orig[:HEADER.size] + b''.join(map(pack8, a+b))
+    compact_union = msg[:HEADER.size] + b''.join(map(pack8, u))
+    a8 = unpack8(compact[HEADER.size:])
+    u8 = unpack8(compact_union[HEADER.size:])
+    if a8 != a+b or u8 != u or select(u8) != (a, b):
+        raise AssertionError('Lossy compact encoding')
+    stats.update(separate8=len(compact), packed8=len(compact_union))
     stats.update(packets=1, separate=len(orig), packed=len(msg), duplicates=shared,
                  entries=len(u), short_b=int(len(b)<K))
     return data
@@ -67,7 +76,9 @@ def run(qs,fps,g,size,order,label):
         total_common+=len(a)+len(b)-len(combined)
         result.append([[(-s,i) for s,i,_ in lane] for lane in [a,b]])
     assert stats['separate']-stats['packed']==ENTRY.size*stats['duplicates']
-    return dict(layout=label,block=size,queries=len(qs),library=len(fps),**stats,
+    assert stats['separate8']-stats['packed8']==8*stats['duplicates']
+    assert stats['packed8']==HEADER.size*stats['packets']+8*stats['entries']
+    return dict(layout=label,saved8_pct=100*(1-stats['packed8']/stats['separate8']),block=size,queries=len(qs),library=len(fps),**stats,
                 saved_pct=100*(1-stats['packed']/stats['separate']),
                 mean_shared=stats['duplicates']/stats['packets'],
                 same_final=seen_equal,mean_final_common=total_common/len(qs),

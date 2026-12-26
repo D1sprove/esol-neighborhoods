@@ -1,0 +1,19 @@
+{
+  "matching_configurations": 4,
+  "n": 1000000,
+  "queries": 32,
+  "k": 5,
+  "pairs": 32000000,
+  "cache_sha256": "2c3a82ecb45403bf8084feef8489ef73a48f9d838bfc4e7706579d7bae7a2120",
+  "signature": "4e9cc130e3470147582bd0a5051bdee9812a99aef367428e5518f48e81085f5a",
+  "matching_blocks": [
+    1024,
+    4096
+  ],
+  "shared": 94,
+  "equal_lists": 3,
+  "ties_at_k_A": 7,
+  "ties_at_k_B": 2,
+  "method": "NumPy popcount and stable full sort",
+  "memory_capped": false
+}

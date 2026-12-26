@@ -164,7 +164,7 @@ def check_extended(full):
     summary=read('fair_summary').set_index(['workers','method']).sort_index()
     actual=fair.groupby(['workers','method','mode']).seconds.median().unstack()
     close(summary[actual.columns],actual)
-    for name in ('frequency.png','fair.png','packets.png'):
+    for name in ('frequency.png','fair.png','packets.png','stability.png','transport.png'):
         with Image.open(OUT/name) as img:
             img.verify()
     print("PASS: frequency, 20 subsamples, union packets and 72 timed benchmark batches.")
@@ -177,8 +177,10 @@ if __name__ == "__main__":
     args = parser.parse_args()
     steps = STEPS + [['robustness.py'], ['match_control.py']]
     if not args.esol_only:
-        steps += [['external_check.py'], ['scale_bench.py'], ['test_partition.py'], ['parallel_scan.py'],
-                  ['fair_bench.py'], ['block_bytes.py'], ['union_payload.py'], ['report_figures.py']]
+        steps += [['external_check.py'], ['frequency_checks.py'], ['scale_bench.py'],
+                  ['test_partition.py'], ['test_compact.py'], ['test_verifier.py'], ['test_transport.py'], ['parallel_scan.py'],
+                  ['fair_bench.py'], ['block_bytes.py'], ['union_payload.py'], ['report_figures.py'],
+                  ['transport_bench.py'], ['extension_figures.py']]
     for step in steps:
         print("\n>>>", *step, flush=True)
         subprocess.run([sys.executable, *step], cwd=ROOT, check=True)

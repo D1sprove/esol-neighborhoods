@@ -4,19 +4,27 @@
 
 **预测结果随评价对象而变。** 在骨架分组下，ESOL 从分子等权改为骨架等权后，B 与 A 的排名反转。AqSolDB 使用全部 5,477 个合格结构重训后，B 的平均优势缩小且仍为正。另做 20 份等量抽样，5 份出现反转。单例骨架在两套数据中的表现方向不同。
 
+**反转的具体位置随分折改变。** 将两个库各自的三种指纹半径和三种近邻数交叉，18 个配置中，从分子等权改为骨架等权后，A 的平均绝对误差减去 B 的平均绝对误差所得的差值均下降，11 个出现排名反转。在 ESOL 新增 500 次分折重训后，平均误差曲线的交点从原五轮的 0.751 移至 0.540。只在 ESOL 训练再直接预测 AqSolDB 时，两种计分都更偏向 A。
+
 **检索中可以复用两路候选。** 固定全局编号与同分规则，局部 A 中有几种骨架，两份名单就共享几个编号。编码时只保留并集即可恢复两路有序结果。分区内骨架数量不足时允许短名单，在全局归并后检查。以下数值来自可复算的参考运行，不同机器的耗时与内存会变化。
 
 | 模块 | 实验范围 | 关键结果与材料 |
 |---|---|---|
 | [频率与权重](EXTERNAL.md) | ESOL 801、AqSolDB 5,477，另 20 × 2,000 条子样本 | 101 个权重指数、四个频率层、整组重抽样及独立重训 |
+| [稳健性与迁移](STABILITY.md) | 500 次重分折、200 种同分顺序、18 个参数配置 | 配对重抽、共享骨架、随机森林和直接跨库预测 |
 | [匹配替补](MATCHING.md) | ESOL 固定替换数与相似度 | 同时报告未改变、匹配成功及失败的记录 |
 | [精确检索与编码](SCALE.md) | QM9 四档库规模，最大 100,000 条 | 15 种检索配置和 8 种并集编码配置均还原全排序答案 |
 | [同条件读盘对照](FAIR.md) | 1、2、4 进程，块排序与流式，四种请求 | 72 批计时，交付双路时共扫比两次扫描的中位数低 38.0% 至 51.5% |
-| [百万结构检索](MILLION.md) | GuacaMol，32 个库外查询、1,000,000 个库结构 | 约 248 MiB 的预计算文件，Windows 两种进程内存上限下的检索及逐项复核 |
+| [进程管道回传](TRANSPORT.md) | 128 查询、四进程、五种请求、两次各 50 批 | 共扫节时 47.3% 和 50.2%。紧凑并集较共扫双名单少发 67.9% 字节，未稳定节时 |
+| [百万结构检索](MILLION.md) | GuacaMol，32 个库外查询、1,000,000 个库结构 | 约 248 MiB 的预计算文件，Windows 两档上限与两种块长交叉，四组均通过逐项核验及额外的独立全排序 |
 
 ![两库连续评价权重和二十组子样本](reference/frequency.png)
 
 左图横轴由骨架等权变化到分子等权，纵轴为 A 的 MAE 减 B 的 MAE。右图每对点代表同一抽样，编号 1–20 分别对应抽样种子 1729–1748。
+
+![分折、权重与参数网格](reference/stability.png)
+
+![实际进程响应的大小与计时](reference/transport.png)
 
 ## 快速复算
 
@@ -57,13 +65,19 @@ python figures.py
 python robustness.py
 python match_control.py
 python external_check.py
+python frequency_checks.py
 python scale_bench.py
 python test_partition.py
+python test_compact.py
+python test_verifier.py
+python test_transport.py
 python parallel_scan.py
 python fair_bench.py
 python block_bytes.py
 python union_payload.py
 python report_figures.py
+python transport_bench.py
+python extension_figures.py
 ```
 
 入口最后会比较关键数值，绝对容差为 `1e-7`，并检查各图能否读取。实测时间和峰值内存随机器变化，程序核对检索结果及候选数。成功时打印 `PASS`，子程序或校验失败时退出码非零。请保留 Python 默认的断言检查。重新运行会覆盖 `results/` 中的同名文件。`reference/` 保存汇总表和图供对照，不参与运算。
@@ -210,3 +224,7 @@ python stream_topk.py emit | python stream_topk.py mapper | LC_ALL=C sort | pyth
 18. [Anand 等 (2025)](https://proceedings.mlr.press/v267/anand25a.html). 多样性约束的近似图检索。这里考察精确全扫描。
 19. [Zhang 等 (2012)](https://doi.org/10.1145/2247596.2247602). 局部近邻与全局归并。
 20. [Brown 等 (2019)](https://doi.org/10.1021/acs.jcim.8b00839). GuacaMol 数据来源。
+21. [Harbecke 等 (2022)](https://aclanthology.org/2022.nlppower-1.4/). 在分类评价中改变类别频率的指数权重。
+22. [Elastic 分组选优](https://artifacts.elastic.co/javadoc/org/elasticsearch/elasticsearch/6.1.4/org/apache/lucene/search/grouping/CollapsingTopDocsCollector.html). 按分组键选取代表。
+23. [Elastic 分片合并](https://artifacts.elastic.co/javadoc/org/elasticsearch/elasticsearch/6.1.4/org/apache/lucene/search/grouping/CollapseTopFieldDocs.html). 归并各分片的分组结果。
+24. [Williams (1949)](https://doi.org/10.1071/CH9490149). 平衡轮次内的先后顺序。

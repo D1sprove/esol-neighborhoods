@@ -117,36 +117,69 @@ def search(queries,tile):
     return answers
 
 
-def verify(queries,hits,tile):
-    # Verify by exclusion, independently of the search and local merge.
-    # A: no excluded key beats its fifth. B: no representative can be
-    # improved within its group, and no unselected group beats the fifth.
-    seen=[set() for _ in queries]
-    for a,b in hits:
-        if (len(a)!=K or len(b)!=K or len(set(a))!=K or len({g for _,_,g in b})!=K
-            or a!=sorted(a) or b!=sorted(b)):
-            raise AssertionError('Invalid result shape or order')
-    for low,group,vec in blocks(tile):
-        for q,query in enumerate(queries):
-            a,b=hits[q]
-            by_group={h[2]:h for h in b}
-            requested={h[1]:h for h in a+b}
-            aset={h[1] for h in a}
-            scores=DS.BulkTanimotoSimilarity(query,vec)
-            for j,s in enumerate(scores):
-                gid=group[j]
-                idx=low+j
-                key=(-s,idx,gid)
-                if idx in requested:
-                    if key!=requested[idx]:
-                        raise AssertionError('Candidate fields differ')
-                    seen[q].add(idx)
-                if idx not in aset and key<a[-1]:
+def checked_lane(rows, distinct):
+    """Validate every key before converting it to an ID-indexed mapping."""
+    if len(rows) != K:
+        raise AssertionError('Incorrect candidate count')
+    lane = {}
+    last = None
+    for hit in rows:
+        if not isinstance(hit, tuple) or len(hit) != 3:
+            raise AssertionError('Malformed candidate')
+        score, idx, gid = hit
+        if (type(score) is not float or not -1.0 <= score <= 0.0 or
+                type(idx) is not int or not 0 <= idx < N or
+                type(gid) is not int or not 0 <= gid <= 0xffffffff):
+            raise AssertionError('Invalid candidate field')
+        if idx in lane:
+            raise AssertionError('Repeated candidate ID')
+        if last is not None and hit <= last:
+            raise AssertionError('Incorrect candidate order')
+        lane[idx] = last = hit
+    if distinct and len({row[2] for row in rows}) != K:
+        raise AssertionError('Repeated B scaffold')
+    return lane
+
+
+def verify(queries, hits, tile):
+    """Check each returned key against the cache and rule out better omissions."""
+    if len(queries) != Q or len(hits) != Q:
+        raise AssertionError('Incorrect query count')
+    checks = []
+    for pair in hits:
+        if len(pair) != 2:
+            raise AssertionError('Missing or extra result lane')
+        a, b = pair
+        left = checked_lane(a, False)
+        right = checked_lane(b, True)
+        if any(left[idx] != right[idx] for idx in left.keys() & right.keys()):
+            raise AssertionError('Inconsistent shared candidate')
+        # Keep separate references and coverage for both lanes, including shared IDs.
+        checks.append((left, right, {h[2]: h for h in b}, set(), set()))
+    for low, group, vec in blocks(tile):
+        for q, query in enumerate(queries):
+            left, right, by_group, seen_a, seen_b = checks[q]
+            last_a, last_b = hits[q][0][-1], hits[q][1][-1]
+            scores = DS.BulkTanimotoSimilarity(query, vec)
+            for j, s in enumerate(scores):
+                gid, idx = group[j], low + j
+                key = (-s, idx, gid)
+                if idx in left:
+                    if key != left[idx]:
+                        raise AssertionError('Incorrect A fields')
+                    seen_a.add(idx)
+                elif key < last_a:
                     raise AssertionError('Omitted A candidate')
-                if key<by_group.get(gid,b[-1]):
+                if idx in right:
+                    if key != right[idx]:
+                        raise AssertionError('Incorrect B fields')
+                    seen_b.add(idx)
+                # Within each selected scaffold, no better representative.
+                # Outside those scaffolds, no candidate better than fifth.
+                if key < by_group.get(gid, last_b):
                     raise AssertionError('Omitted B candidate')
-    for q,(a,b) in enumerate(hits):
-        if seen[q]!={h[1] for h in a+b}:
+    for left, right, _, seen_a, seen_b in checks:
+        if seen_a != left.keys() or seen_b != right.keys():
             raise AssertionError('Missing candidate ID')
 
 
@@ -178,7 +211,7 @@ def main():
                 block=cfg.block,cap_mib=cfg.cap_mib,system=sys.platform,
                 peak_commit_search_mib=peak_search,peak_commit_through_check_mib=peak(),
                 search_seconds=elapsed,check_seconds=verify_elapsed,
-                verified=Q,shared=sum(len(set(a)&set(b)) for a,b in hits),
+                verifier='separate-lanes',verified=Q,shared=sum(len(set(a)&set(b)) for a,b in hits),
                 signature=hashlib.sha256(json.dumps(hits).encode()).hexdigest())
     print(result)
     (OUT/'limited_scan.json').write_text(json.dumps(result,indent=2)+'\n',encoding='utf8')

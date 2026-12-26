@@ -1,0 +1,17 @@
+{
+  "queries": 128,
+  "library": 100000,
+  "k": 5,
+  "workers": 4,
+  "block": 4096,
+  "seed": 2026,
+  "original_queries": 32,
+  "extra_queries": 96,
+  "distinct_cyclic": 119800,
+  "query_sha256": "8b5ef403e0beb94bb51c0c186d870a7506096f31dbaf8a470feee813b1249321",
+  "library_sha256": "80a3ec4405b34a8d7435626a3c5beccd1b0f485b495553421d69e5ac51a9a435",
+  "query_library_overlap": 0,
+  "hits_sha256": "e2e28cc113415151ff489b35002e800079b2604ccaca36c132470e3e76eb773d",
+  "same_lists": 38,
+  "common_entries": 413
+}
