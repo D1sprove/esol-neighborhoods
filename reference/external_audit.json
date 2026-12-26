@@ -1,0 +1,29 @@
+{
+  "raw": 9982,
+  "source_G": 1144,
+  "esol": 1128,
+  "exclusion_smi": 1115,
+  "exclusion_key": 1115,
+  "sequential_exclusions": {
+    "multicomponent": 1098,
+    "overlap_or_G": 1216,
+    "acyclic": 1929,
+    "no_carbon": 91,
+    "parse_failed": 2
+  },
+  "retained_rows": 5646,
+  "collapsed": 141,
+  "ambiguous_connectivity_discarded": 28,
+  "eligible": 5477,
+  "sample_seed": 1729,
+  "n": 2000,
+  "sample_sha256": "4d58cb0dd425806a8ad9941fab3bf255e68f4ea2111d5787d4111d8108a99c50",
+  "scaffolds": 772,
+  "singletons": 589,
+  "largest": 503,
+  "sources_sha256": {
+    "data_curated.csv": "363a42a4e4ea8e6039758146d34efdd95cde2da81c665316cacc1869e0a805ed",
+    "dataset-G.csv": "e3b80a24edb5528fe3a7c4a808b26045804c73680183f43c21afbec905158071",
+    "delaney-processed.csv": "8c06a76f0c6487d29ab0f903e6a7a7139f189ab3c1178f159c8be8964602f189"
+  }
+}

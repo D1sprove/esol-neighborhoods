@@ -1,0 +1,21 @@
+{
+  "rows": 133885,
+  "invalid": 0,
+  "acyclic": 13998,
+  "duplicates": 87,
+  "unique_cyclic": 119800,
+  "query_count": 32,
+  "max_library": 100000,
+  "seed": 2026,
+  "selected_scaffolds": 13887,
+  "sha256": "3e668f8c34e4bc392a90d417a50a5eed3b64b842a817a633024bdc054c68ccb4",
+  "smiles_order_sha256": "a4a636399e1f634a9c1deedec68c6fe39fb3b855e42541dcd8f618fd5324bfa4",
+  "cache_sha256": "fe846f3de1071dfb76224bc177c6404a997bdb62aed37f5c5cedbc7dcba2c2b1",
+  "python": "3.12.15",
+  "rdkit": "2026.09.3",
+  "system": "Windows",
+  "machine": "AMD64",
+  "k": 5,
+  "main_block": 4096,
+  "rounds": 3
+}

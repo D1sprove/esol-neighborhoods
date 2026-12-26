@@ -1,4 +1,5 @@
 """Rebuild the results from the source CSV and check the reported quantities."""
+import argparse
 import json
 import subprocess
 import sys
@@ -58,7 +59,7 @@ def check_results():
     ctrl = table("control", 500).groupby("split").mae.mean()
     close("permuted controls", ctrl.loc[["random", "scaffold"]], [0.6196736476, 0.7210886300])
     contrib = table("contribution", 2).set_index("split")
-    close("largest share", contrib.at["scaffold", "large_share"], 0.9458761438)
+    close("benzene net ratio (not share of positive gains)", contrib.at["scaffold", "large_share"], 0.9458761438)
     close("macro gain across tables", contrib.loc[gain(macro).index, "macro_gain"], gain(macro))
     composition = table("composition", 10)
     close("no change with five distinct scaffolds", composition.loc[composition.n_scaf == 5, "mean"], 0)
@@ -73,8 +74,83 @@ def check_results():
     print("PASS: data, predictions, streaming, sensitivity, controls, gains and figures.")
 
 
+
+def check_extended(full):
+    def read(name):
+        return pd.read_csv(OUT / (name + '.csv'))
+
+    def close(got, expected):
+        np.testing.assert_allclose(got, expected, rtol=0, atol=1e-7, equal_nan=False)
+
+    pred = read('predictions')
+    ids = pred.query("split == 'scaffold' and smax == 1").id.nunique()
+    fold = pred.pivot(index='id',columns=['split','seed'],values='fold').to_numpy()
+    unique_pairs = np.any(fold[None] != fold[:, None], axis=-1).sum() // 2
+    close([ids, unique_pairs, read('folds').pairs.sum()], [12, 320370, 5024596])
+    groups = read('strata').query("split == 'scaffold'").set_index('group')
+    close(groups.loc[['benzene', 'biphenyl', 'remaining', 'all'], 'net'],
+          [25.3840804572, 27.257311887, -25.8048127111, 26.8365796331])
+    close(groups.loc['remaining', 'wins'], 0)
+    net = read('scaffold_net').query("split == 'scaffold'")
+    close([len(net), net.positive_fraction.sum(), net.net.sum()], [268, 1, groups.at['all', 'net']])
+    boot = read('bootstrap').query("split == 'scaffold'").set_index('weighting')
+    close(boot.loc[['molecule', 'scaffold'], ['q025','q975']],
+          [[-.0149966884,.0223324516],[-.0172648105,.0030372793]])
+    refit = read('refits').query("split == 'scaffold'")
+    close(refit.query("radius == 2").set_index('omitted').loc[['benzene','biphenyl','both'],'gain'],
+          [-.0017543281, -.0052297459, -.0012106709])
+    close(refit.query("omitted == 'none'").sort_values('radius').gain,
+          [-.0122853573, .0067007689, .0093192491])
+    match = read('matching')
+    close(match.groupby(['split','caliper']).n.sum(),4005)
+    paired = match.query("caliper == 0.02 and status == 'matched'").set_index('split')
+    close(paired.loc[['random','scaffold'],['n','control_minus_b']],
+          [[2693,-.0255227201],[2558,.0137165333]])
+    fail = match.query("caliper == 0.02 and status == 'unmatched' and split == 'scaffold'")
+    close(fail[['n','a_minus_b']], [[358,-.0181070340]])
+    print("PASS: refits, group totals, resampling, radius and matched replacements.")
+    if not full:
+        return
+    ext = json.loads((OUT/'external_audit.json').read_text('utf8'))
+    close([ext['eligible'], ext['n'], ext['scaffolds']], [5477,2000,772])
+    if ext['sample_sha256'] != '4d58cb0dd425806a8ad9941fab3bf255e68f4ea2111d5787d4111d8108a99c50':
+        raise AssertionError('AqSolDB sample changed')
+    close(read('external_summary').set_index('split').loc[['random','scaffold'],['gain','macro_gain']],
+          [[-.0327354045,-.0077495596],[.0022500652,-.0023715693]])
+    close(read('external_resampling').query("split == 'scaffold'").sort_values('weight')[['p025','p975']],
+          [[-.0058478266,.0097408859],[-.0117567236,.0073235322]])
+    bench = read('scale_results')
+    close([len(bench),bench.library.nunique()], [15,4])
+    close(bench.both_correct,32)
+    close(bench.pairs,32*bench.library)
+    close(bench.groupby('library').hits_sha256.nunique(),1)
+    top = bench.query("library == 100000 and method == 'block'").sort_values('block')
+    close(top.local_candidates,[125120,31360,8000,2240])
+    encoded = read('block_bytes').sort_values('block')
+    close(encoded.encoded_bytes, [2202112,551936,140800,39424])
+    close(encoded.unfiltered_bytes, [51400192,51250176,51212800,51203584])
+    close(encoded.exact_queries,32)
+    for fig in ('group_ranges.png', 'scaling.png'):
+        with Image.open(OUT / fig) as img:
+            img.verify()
+    scan = read('parallel_scan')
+    close(scan.groupby('workers').size().reindex([1,2,4]),[4,4,4])
+    close(scan.exact_queries,32)
+    close(scan.payload_bytes,5120*scan.workers)
+    close(scan.comparisons,3200000)
+    print("PASS: AqSolDB, QM9, exact rankings and partitioned scans. Timing is machine dependent.")
+
+
 if __name__ == "__main__":
-    for step in STEPS:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--esol-only', action='store_true', help='Skip AqSolDB and QM9')
+    args = parser.parse_args()
+    steps = STEPS + [['robustness.py'], ['match_control.py']]
+    if not args.esol_only:
+        steps += [['external_check.py'], ['scale_bench.py'], ['parallel_scan.py'],
+                  ['block_bytes.py'], ['report_figures.py']]
+    for step in steps:
         print("\n>>>", *step, flush=True)
         subprocess.run([sys.executable, *step], cwd=ROOT, check=True)
     check_results()
+    check_extended(not args.esol_only)
