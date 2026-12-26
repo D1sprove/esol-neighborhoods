@@ -1,0 +1,17 @@
+{
+  "n": 1000000,
+  "queries": 32,
+  "k": 5,
+  "pairs_per_scan": 32000000,
+  "file_bytes": 260008320,
+  "block": 1024,
+  "cap_mib": 48,
+  "system": "win32",
+  "peak_commit_search_mib": 18.30859375,
+  "peak_commit_through_check_mib": 18.30859375,
+  "search_seconds": 21.557192900014343,
+  "check_seconds": 27.021940600010566,
+  "verified": 32,
+  "shared": 94,
+  "signature": "4e9cc130e3470147582bd0a5051bdee9812a99aef367428e5518f48e81085f5a"
+}

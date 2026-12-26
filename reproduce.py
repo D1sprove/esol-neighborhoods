@@ -112,13 +112,26 @@ def check_extended(full):
     if not full:
         return
     ext = json.loads((OUT/'external_audit.json').read_text('utf8'))
-    close([ext['eligible'], ext['n'], ext['scaffolds']], [5477,2000,772])
-    if ext['sample_sha256'] != '4d58cb0dd425806a8ad9941fab3bf255e68f4ea2111d5787d4111d8108a99c50':
+    close([ext['eligible'], ext['n'], ext['scaffolds']], [5477,5477,1563])
+    if ext['sample_sha256'] != 'e4ec9160442c83e42dc8af6460f1085c6dab50c956c2524f55b9fd0835e6fdc2':
         raise AssertionError('AqSolDB sample changed')
     close(read('external_summary').set_index('split').loc[['random','scaffold'],['gain','macro_gain']],
-          [[-.0327354045,-.0077495596],[.0022500652,-.0023715693]])
+          [[-.05076339654,-.004307423244],[.013054431326,.002861846306]])
     close(read('external_resampling').query("split == 'scaffold'").sort_values('weight')[['p025','p975']],
-          [[-.0058478266,.0097408859],[-.0117567236,.0073235322]])
+          [[.00341794057,.02677747457],[-.00427492971,.00995641766]])
+    samples = read('external_samples')
+    close(samples.sample_seed, np.arange(1729,1749))
+    close(samples.n,2000)
+    close([(samples.gain>0).sum(),samples.flip.sum(),samples.attenuated.sum()],[20,5,19])
+    close(samples.loc[samples.flip==1,'sample_seed'],[1729,1732,1741,1743,1747])
+    strata = read('frequency_strata').query("split == 'scaffold' and band == '1'").set_index('dataset')
+    close(strata.loc[['ESOL','AqSolDB'],['n','gain']],[[197,-.01015029558],[1108,.00262302025]])
+    wc = read('weight_summary').query("split == 'scaffold'").set_index('dataset')
+    close([wc.at['ESOL','first_crossing'], wc.at['AqSolDB','crossings']],[.7507158678,0])
+    close(wc.gap,wc.covariance/wc.mean_group_size)
+    curves = read('weight_curve').query("split == 'scaffold'")
+    close(curves.groupby('dataset').size(),101)
+    assert curves[curves.dataset=='AqSolDB'].gain.min()>0
     bench = read('scale_results')
     close([len(bench),bench.library.nunique()], [15,4])
     close(bench.both_correct,32)
@@ -138,6 +151,23 @@ def check_extended(full):
     close(scan.exact_queries,32)
     close(scan.payload_bytes,5120*scan.workers)
     close(scan.comparisons,3200000)
+    close(scan.response_bytes,scan.payload_bytes+scan.workers*8)
+    msg=read('union_packets')
+    close([len(msg),msg.digest.nunique()],[8,1])
+    assert set(msg.digest)==set(bench[bench.library==100000].hits_sha256)
+    close(msg.separate-msg.packed,16*msg.duplicates)
+    close(msg.query("block==4096").sort_values('layout').packed,[97936,84864])
+    fair=read('fair_trials')
+    close([len(fair),fair.exact_queries.min(),fair.exact_queries.max()],[72,32,32])
+    close(fair.comparisons,np.where(fair['mode']=='separate',6400000,3200000))
+    close(fair.groupby(['workers','method','mode']).size(),3)
+    summary=read('fair_summary').set_index(['workers','method']).sort_index()
+    actual=fair.groupby(['workers','method','mode']).seconds.median().unstack()
+    close(summary[actual.columns],actual)
+    for name in ('frequency.png','fair.png','packets.png'):
+        with Image.open(OUT/name) as img:
+            img.verify()
+    print("PASS: frequency, 20 subsamples, union packets and 72 timed benchmark batches.")
     print("PASS: AqSolDB, QM9, exact rankings and partitioned scans. Timing is machine dependent.")
 
 
@@ -147,8 +177,8 @@ if __name__ == "__main__":
     args = parser.parse_args()
     steps = STEPS + [['robustness.py'], ['match_control.py']]
     if not args.esol_only:
-        steps += [['external_check.py'], ['scale_bench.py'], ['parallel_scan.py'],
-                  ['block_bytes.py'], ['report_figures.py']]
+        steps += [['external_check.py'], ['scale_bench.py'], ['test_partition.py'], ['parallel_scan.py'],
+                  ['fair_bench.py'], ['block_bytes.py'], ['union_payload.py'], ['report_figures.py']]
     for step in steps:
         print("\n>>>", *step, flush=True)
         subprocess.run([sys.executable, *step], cwd=ROOT, check=True)

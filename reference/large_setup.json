@@ -1,0 +1,16 @@
+{
+  "source_rows": 1273104,
+  "examined": 1010218,
+  "invalid": 0,
+  "acyclic": 10021,
+  "duplicate": 165,
+  "distinct": 1000032,
+  "groups_including_queries": 349369,
+  "n": 1000000,
+  "queries": 32,
+  "shuffle": 2026,
+  "bytes": 260008320,
+  "sha256": "2c3a82ecb45403bf8084feef8489ef73a48f9d838bfc4e7706579d7bae7a2120",
+  "source_sha256": "3c67ee945f351dbbdc02d9016da22efaffc32a39d882021b6f213d5cd60b6a80",
+  "selection_sha256": "04f95668b87564bd49b4f0d1411486940785c0b0bba66a553a2c72f75fb07fbe"
+}
