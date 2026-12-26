@@ -1,0 +1,23 @@
+{
+  "raw": 1128,
+  "unique": 1117,
+  "duplicates": 11,
+  "conflicting": 6,
+  "acyclic": 316,
+  "n": 801,
+  "groups": 268,
+  "largest": 253,
+  "singletons": 197,
+  "y_min": -11.6,
+  "y_max": 1.1,
+  "y_median": -3.33,
+  "merged_cyclic": 10,
+  "conflicting_cyclic": 5,
+  "python": "3.12.15",
+  "rdkit": "2026.09.3",
+  "numpy": "2.5.5",
+  "pandas": "3.1.2",
+  "sklearn": "1.10.0",
+  "sha256": "8c06a76f0c6487d29ab0f903e6a7a7139f189ab3c1178f159c8be8964602f189",
+  "block": 128
+}

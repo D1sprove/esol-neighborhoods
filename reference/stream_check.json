@@ -1,0 +1,16 @@
+{
+  "mode": "local_streaming_simulation",
+  "split": "scaffold",
+  "seed": 2026,
+  "k": 5,
+  "block_size": 128,
+  "training_blocks": 29,
+  "similarity_pairs": 502498,
+  "mapper_rows": 4553,
+  "max_candidate_slots": 45530,
+  "ordinary_sent": 22765,
+  "diverse_sent": 22765,
+  "total_sent": 45530,
+  "reducer_rows": 801,
+  "exact_matches_both_lists": 801
+}
